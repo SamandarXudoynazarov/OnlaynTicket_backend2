@@ -87,6 +87,56 @@ const getMyEvent = asyncHandler(async (req, res) => {
   res.json({ event, zones });
 });
 
+const updateEvent = asyncHandler(async (req, res) => {
+  const event = await Event.findOne({ _id: req.params.id, organizerId: req.user.sub });
+  if (!event) return res.status(404).json({ message: 'Event not found' });
+
+  // Faqat pending yoki rejected eventlarni tahrirlash mumkin
+  if (![EVENT_STATUS.PENDING, EVENT_STATUS.REJECTED].includes(event.status)) {
+    return res.status(400).json({ message: 'Faqat kutilayotgan yoki rad etilgan eventlarni tahrirlash mumkin' });
+  }
+
+  const body = req.body || {};
+  const fields = ['title', 'category', 'region', 'venueName', 'address', 'mapUrl', 'dateTime', 'language', 'ageLimit', 'isFree', 'description'];
+  for (const f of fields) {
+    if (body[f] !== undefined) {
+      if (f === 'isFree') event.isFree = String(body[f]) === 'true' || body[f] === true;
+      else if (f === 'ageLimit') event.ageLimit = Number(body[f]) || 0;
+      else event[f] = body[f];
+    }
+  }
+  if (body.lat !== undefined) event.lat = body.lat ? Number(body.lat) : null;
+  if (body.lng !== undefined) event.lng = body.lng ? Number(body.lng) : null;
+
+  // Yangi poster yuklangan bo'lsa
+  if (req.file) {
+    if (event.posterPath) await removeByPath(event.posterPath).catch(() => {});
+    const uploaded = await uploadImageBuffer({
+      buffer: req.file.buffer,
+      mimeType: req.file.mimetype,
+      folder: 'events/posters',
+    });
+    event.posterUrl = uploaded.publicUrl;
+    event.posterPath = uploaded.path;
+  }
+
+  // Tahrirlangan event qayta admin ko'ruviga yuboriladi
+  event.status = EVENT_STATUS.PENDING;
+  event.rejectReason = '';
+  await event.save();
+
+  // Zonalarni yangilash (ixtiyoriy)
+  if (body.zones) {
+    const parsed = parseZones(body.zones);
+    if (parsed.length > 0) {
+      await TicketZone.deleteMany({ eventId: event._id });
+      await TicketZone.insertMany(parsed.map(z => ({ ...z, eventId: event._id })));
+    }
+  }
+
+  res.json({ event });
+});
+
 const getMyEventStats = asyncHandler(async (req, res) => {
   const event = await Event.findOne({ _id: req.params.id, organizerId: req.user.sub });
   if (!event) return res.status(404).json({ message: 'Event not found' });
@@ -101,4 +151,4 @@ const getMyEventStats = asyncHandler(async (req, res) => {
   res.json({ eventId: event._id, totalTickets: total, soldTickets: sold, remainingTickets: Math.max(0, total - sold), revenue });
 });
 
-module.exports = { createEvent, myEvents, getMyEvent, getMyEventStats };
+module.exports = { createEvent, updateEvent, myEvents, getMyEvent, getMyEventStats };

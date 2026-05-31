@@ -1,10 +1,11 @@
 const mongoose = require('mongoose');
 
 const AdBannerSchema = new mongoose.Schema({
-  imageUrl: { type: String, required: true },
-  imagePath: { type: String, default: '' }, // supabase path
-  link: { type: String, default: '' },
-  deadline: { type: Date, required: true },
+  mediaType: { type: String, enum: ['image', 'video'], default: 'image' },
+  imageUrl:  { type: String, default: '' }, // rasm yoki video URL (ikkalasi ham shu fieldda)
+  imagePath: { type: String, default: '' }, // local storage path
+  link:      { type: String, default: '' },
+  deadline:  { type: Date, required: true },
 }, { timestamps: true });
 
 AdBannerSchema.virtual('isActive').get(function () {

@@ -6,7 +6,6 @@ const { connectMongo } = require('./config/db');
 const dns = require("node:dns");
 dns.setServers(["1.1.1.1", "8.8.8.8"]);
 
-
 const PORT = process.env.PORT || 8000;
 
 async function bootstrap() {

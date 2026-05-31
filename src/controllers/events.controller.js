@@ -9,12 +9,18 @@ const listPublicEvents = asyncHandler(async (req, res) => {
     page = 1, limit = 12,
   } = req.query;
 
+  const { dateFrom, dateTo } = req.query;
   const filter = { status: EVENT_STATUS.APPROVED };
 
   if (category) filter.category = category;
   if (region) filter.region = region;
   if (typeof isFree !== 'undefined') filter.isFree = (String(isFree) === 'true');
   if (q) filter.title = { $regex: String(q), $options: 'i' };
+  if (dateFrom || dateTo) {
+    filter.dateTime = {};
+    if (dateFrom) filter.dateTime.$gte = new Date(String(dateFrom));
+    if (dateTo) filter.dateTime.$lte = new Date(String(dateTo));
+  }
 
   const p = Math.max(1, parseInt(page, 10) || 1);
   const l = Math.min(50, Math.max(1, parseInt(limit, 10) || 12));

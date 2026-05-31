@@ -105,4 +105,25 @@ const approvedEventsReport = asyncHandler(async (req, res) => {
   res.json({ items: report });
 });
 
-module.exports = { pendingEvents, approveEvent, rejectEvent, makeOrganizer, stats, approvedEventsReport };
+const listUsers = asyncHandler(async (req, res) => {
+  const { page = 1, limit = 20, role, q } = req.query;
+  const p = Math.max(1, parseInt(page, 10) || 1);
+  const l = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+
+  const filter = {};
+  if (role) filter.role = role;
+  if (q) filter.$or = [
+    { firstName: { $regex: String(q), $options: 'i' } },
+    { lastName:  { $regex: String(q), $options: 'i' } },
+    { email:     { $regex: String(q), $options: 'i' } },
+  ];
+
+  const [items, total] = await Promise.all([
+    User.find(filter).select('-passwordHash').sort({ createdAt: -1 }).skip((p - 1) * l).limit(l).lean(),
+    User.countDocuments(filter),
+  ]);
+
+  res.json({ items, total, page: p, limit: l });
+});
+
+module.exports = { pendingEvents, approveEvent, rejectEvent, makeOrganizer, stats, approvedEventsReport, listUsers };

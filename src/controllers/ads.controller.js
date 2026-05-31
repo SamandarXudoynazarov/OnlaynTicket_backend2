@@ -16,15 +16,19 @@ const listAdminAds = asyncHandler(async (req, res) => {
 const createAd = asyncHandler(async (req, res) => {
   const { deadline, link = '' } = req.body || {};
   if (!deadline) return res.status(400).json({ message: 'deadline is required' });
-  if (!req.file) return res.status(400).json({ message: 'image file is required (field: image)' });
+  if (!req.file) return res.status(400).json({ message: 'media file is required (field: image)' });
+
+  const isVideo = req.file.mimetype.startsWith('video/');
+  const folder = isVideo ? 'ads/videos' : 'ads/banners';
 
   const uploaded = await uploadImageBuffer({
     buffer: req.file.buffer,
     mimeType: req.file.mimetype,
-    folder: 'ads/banners',
+    folder,
   });
 
   const ad = await AdBanner.create({
+    mediaType: isVideo ? 'video' : 'image',
     imageUrl: uploaded.publicUrl,
     imagePath: uploaded.path,
     link,
@@ -39,7 +43,7 @@ const deleteAd = asyncHandler(async (req, res) => {
   if (!ad) return res.status(404).json({ message: 'Ad not found' });
 
   if (ad.imagePath) {
-    await removeByPath(ad.imagePath);
+    await removeByPath(ad.imagePath).catch(() => {});
   }
   await AdBanner.deleteOne({ _id: ad._id });
   res.json({ ok: true });
